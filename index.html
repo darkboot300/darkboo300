@@ -1,0 +1,518 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>Reloj y fechario</title>
+<meta name="claude:search" content="Reloj de paletas en hora de 24 horas con minutos y segundos, y un calendario mensual en español con el día de hoy marcado en rojo. Se ve oscuro, como un widget de escritorio o de pantalla de bloqueo. También se puede llamar reloj flip, reloj de mesa o widget de fecha.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Poppins:wght@500;600;700&display=swap">
+<style>
+  /* Composición: reloj de paletas centrado arriba, tarjeta de calendario más ancha debajo, todo sobre negro puro. Una sola vista oscura por diseño. */
+  :root {
+    --bg: #000000;
+    --card: #1f1f1f;
+    --card-mini: #2c2c2e;
+    --digit: #e4e4ea;
+    --digit-mini: #cfcfd4;
+    --ink: #ffffff;
+    --dim: #8c8c90;
+    --label: #d2d2d6;
+    --accent: #e5342d;
+    --panel: #1a1a1a;
+    --f-digit: 'Bebas Neue', 'Oswald', 'Arial Narrow', Impact, sans-serif;
+    --f-ui: 'Poppins', system-ui, -apple-system, 'Segoe UI', sans-serif;
+    color-scheme: dark;
+  }
+  html { height: 100%; }
+  body {
+    min-height: 100%;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: var(--f-ui);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    padding-block: 24px;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+  }
+  main { width: min(100%, 1040px); margin-inline: auto; display: flex; flex-direction: column; gap: 2.2rem; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+  /* Reloj */
+  .clock { width: 72%; margin-inline: auto; }
+  .dayname { text-align: center; font-weight: 600; font-size: clamp(12px, 1.5vw, 15px); color: var(--label); margin-bottom: 0.6rem; letter-spacing: 0.02em; }
+  .pair { display: grid; grid-template-columns: 1fr 1fr; gap: 3.6%; }
+  .slot { position: relative; }
+
+  .card { position: relative; aspect-ratio: 1; container-type: inline-size; perspective: 900px; --r: 5cqw; --fs: 81cqw; font-variant-numeric: tabular-nums; }
+  .card::after { content: ""; position: absolute; left: 0; right: 0; top: 50%; height: max(2px, 0.8%); transform: translateY(-50%); background: #000; z-index: 6; }
+  .half, .flap { position: absolute; left: 0; right: 0; height: 50%; overflow: hidden; background: var(--card); }
+  .top { top: 0; border-radius: var(--r) var(--r) 0 0; }
+  .bottom { bottom: 0; border-radius: 0 0 var(--r) var(--r); }
+  .d { position: absolute; left: 0; right: 0; height: 200%; display: flex; align-items: center; justify-content: center; font-family: var(--f-digit); font-size: var(--fs); line-height: 1; color: var(--digit); padding-top: 1.5%; }
+  .top .d { top: 0; }
+  .bottom .d { bottom: 0; }
+  .flap { display: none; backface-visibility: hidden; }
+  .flip .flap { display: block; }
+  .flap.top { transform-origin: 50% 100%; z-index: 3; animation: ft 0.28s ease-in forwards; }
+  .flap.bottom { transform-origin: 50% 0; transform: rotateX(90deg); z-index: 4; animation: fb 0.28s ease-out 0.28s forwards; }
+  @keyframes ft { to { transform: rotateX(-90deg); } }
+  @keyframes fb { to { transform: rotateX(0deg); } }
+
+  .secs { position: absolute; right: 3.6%; bottom: 3.6%; width: 19%; display: flex; gap: 6%; z-index: 7; }
+  .card.mini { flex: 1; aspect-ratio: 0.6; --r: 12cqw; --fs: 108cqw; perspective: 400px; }
+  .mini .half, .mini .flap { background: var(--card-mini); }
+  .mini .d { color: var(--digit-mini); }
+
+  /* Calendario */
+  .panel {
+    container-type: inline-size;
+    border-radius: 6% 6% 7% 7% / 12% 12% 17% 17%;
+    overflow: hidden;
+    background:
+      linear-gradient(90deg, rgba(22,22,22,0.92) 0%, rgba(22,22,22,0.6) 55%, rgba(22,22,22,0.5) 100%),
+      radial-gradient(ellipse 45% 60% at 82% 35%, #7a5320 0%, transparent 70%),
+      radial-gradient(ellipse 40% 55% at 62% 85%, #4a3416 0%, transparent 70%),
+      radial-gradient(ellipse 35% 55% at 15% 25%, #243541 0%, transparent 70%),
+      var(--panel);
+  }
+  .in { display: grid; grid-template-columns: minmax(0, 0.92fr) minmax(0, 1.08fr); gap: 2cqw; padding: 5.2cqw 5cqw 5.2cqw 3cqw; align-items: center; }
+  .today-info { text-align: center; display: flex; flex-direction: column; align-items: center; }
+  .big { font-weight: 600; font-size: 20.5cqw; line-height: 1; letter-spacing: -0.02em; }
+  .wd { font-weight: 700; font-size: 5cqw; line-height: 1.1; margin-top: 4.2cqw; letter-spacing: -0.01em; }
+  .mo { font-weight: 700; font-size: 4.9cqw; line-height: 1.1; color: var(--accent); letter-spacing: -0.01em; }
+  .grid { display: grid; grid-template-columns: repeat(7, 1fr); row-gap: 1.2cqw; text-align: center; font-variant-numeric: tabular-nums; }
+  .h { font-weight: 700; font-size: 3.2cqw; color: var(--dim); padding-bottom: 1.2cqw; }
+  .c { display: grid; place-items: center; height: 6.4cqw; font-weight: 500; font-size: 3.6cqw; color: var(--ink); }
+  .c.we { color: var(--dim); }
+  .c b { font-weight: 600; display: grid; place-items: center; width: 6.4cqw; height: 6.4cqw; border-radius: 50%; }
+  .c.today b { background: var(--accent); color: #fff; }
+
+  .cal { display: flex; flex-direction: column; gap: 1.4cqw; min-width: 0; }
+  .nav { display: grid; grid-template-columns: 6.4cqw 1fr 6.4cqw; align-items: center; }
+  .nav button { font-family: var(--f-ui); background: none; border: 0; cursor: pointer; border-radius: 999px; }
+  .arrow { height: 6.4cqw; font-size: 4.6cqw; line-height: 1; color: var(--dim); }
+  .arrow:hover { color: var(--ink); }
+  .view { font-weight: 600; font-size: 3cqw; letter-spacing: 0.08em; padding: 1cqw 0; color: var(--label); }
+  .view:hover { color: var(--ink); }
+  .view.away { color: var(--accent); }
+  .nav button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+  @media (orientation: portrait) {
+  @container (max-width: 560px) {
+    .nav { grid-template-columns: 11cqw 1fr 11cqw; }
+    .arrow { height: 11cqw; font-size: 8cqw; }
+    .view { font-size: 4.4cqw; }
+  }
+
+  @container (max-width: 560px) {
+    .in { grid-template-columns: 1fr; gap: 5cqw; padding: 8cqw 6cqw 9cqw; }
+    .today-info { flex-direction: row; justify-content: center; gap: 5cqw; text-align: left; }
+    .today-info .names { display: flex; flex-direction: column; }
+    .big { font-size: 22cqw; }
+    .wd { font-size: 6.6cqw; margin-top: 0; }
+    .mo { font-size: 6.4cqw; }
+    .h { font-size: 4.4cqw; }
+    .c { height: 9cqw; font-size: 4.8cqw; }
+    .c b { width: 9cqw; height: 9cqw; }
+    .grid { row-gap: 1cqw; }
+  }
+  }
+  .status { display: flex; justify-content: center; align-items: center; gap: 0.5rem; font-size: 12px; color: var(--dim); text-align: center; margin-top: -0.6rem; }
+  .status::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--dim); flex: none; }
+  .status.ok::before { background: #3ec46d; }
+  @media (max-width: 520px) { .clock { width: 88%; } main { gap: 1.6rem; } }
+  @media (orientation: landscape) {
+    body { padding-block: 12px; }
+    main { width: min(100%, 1240px); display: grid; grid-template-columns: minmax(0, 0.8fr) minmax(0, 1.4fr); align-items: center; gap: 1.5rem 2rem; }
+    .clock { width: 100%; }
+    .status { grid-column: 1 / -1; margin-top: 0; }
+  }
+  @media (prefers-reduced-motion: reduce) { .flap { display: none !important; } }
+
+  /* Selección: el reloj o el calendario tocado crece y el otro se reduce */
+  .clock, .today-info { cursor: pointer; }
+  .clock:focus-visible, .today-info:focus-visible { outline: 2px solid var(--accent); outline-offset: 6px; border-radius: 12px; }
+  .clock { transition: width 0.35s ease, max-width 0.35s ease; }
+  main { transition: grid-template-columns 0.35s ease; }
+  main[data-focus="clock"] .cal { display: none; }
+  main[data-focus="clock"] .in { grid-template-columns: 1fr; padding: 7cqw 4cqw; }
+  main[data-focus="clock"] .big { font-size: 30cqw; }
+  main[data-focus="clock"] .wd { font-size: 8.5cqw; margin-top: 3cqw; }
+  main[data-focus="clock"] .mo { font-size: 8cqw; }
+  @media (orientation: portrait) {
+    main[data-focus="clock"] .clock { width: 100%; }
+    main[data-focus="cal"] .clock { width: 40%; }
+    main[data-focus="clock"] .in { padding: 6cqw; }
+    main[data-focus="clock"] .big { font-size: 24cqw; }
+    main[data-focus="clock"] .wd { font-size: 7cqw; margin-top: 0; }
+    main[data-focus="clock"] .mo { font-size: 6.8cqw; }
+  }
+  @media (orientation: landscape) {
+    main[data-focus="clock"] { grid-template-columns: minmax(0, 1.7fr) minmax(0, 0.6fr); }
+    main[data-focus="cal"] { grid-template-columns: minmax(0, 0.62fr) minmax(0, 1.6fr); }
+    .clock { margin-inline: auto; max-width: calc(2.07 * (100vh - 120px)); }
+    .panel { width: 100%; margin-inline: auto; max-width: calc(1.9 * (100vh - 90px)); }
+  }
+  @media (prefers-reduced-motion: reduce) { .clock, main { transition: none; } }
+
+  /* Recordatorios */
+  button.c { width: 100%; background: none; border: 0; padding: 0; font-family: var(--f-ui); cursor: pointer; }
+  button.c:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; border-radius: 12px; }
+  .c b { position: relative; }
+  .c.has b::after { content: ""; position: absolute; left: 50%; bottom: max(2px, 0.55cqw); width: max(4px, 1cqw); height: max(4px, 1cqw); margin-left: calc(max(4px, 1cqw) / -2); border-radius: 50%; background: var(--accent); }
+  .c.today.has b::after { background: #fff; }
+  .rn { font-size: 2.5cqw; color: var(--dim); margin-top: 1cqw; font-weight: 500; }
+  @media (orientation: portrait) { @container (max-width: 560px) { .rn { font-size: 3.8cqw; } } }
+  @media (orientation: landscape) { main[data-focus="clock"] .rn { font-size: 7cqw; } }
+
+  .sheet { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: rgba(0, 0, 0, 0.68);
+    padding: calc(12px + env(safe-area-inset-top, 0px)) max(16px, env(safe-area-inset-right, 0px)) calc(12px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); }
+  .sheet-box { width: min(100%, 440px); max-height: calc(100vh - 24px - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); overflow-y: auto; background: #1c1c1e; border: 1px solid #2e2e30; border-radius: 18px; padding: 18px; display: flex; flex-direction: column; gap: 14px; font-family: var(--f-ui); }
+  .sheet-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+  .sheet-date { font-weight: 700; font-size: 1.05rem; line-height: 1.25; min-width: 0; }
+  .sheet-date small { display: block; color: var(--dim); font-weight: 500; font-size: 0.8rem; margin-top: 2px; }
+  .close { flex: none; width: 36px; height: 36px; border: 0; border-radius: 50%; background: #2a2a2c; color: var(--ink); font-size: 1.4rem; line-height: 1; cursor: pointer; }
+  .rlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+  .ritem { display: flex; align-items: center; gap: 10px; background: #262628; border-radius: 10px; padding: 8px 8px 8px 12px; }
+  .rtime { flex: none; min-width: 4.4em; font-variant-numeric: tabular-nums; font-weight: 600; color: var(--accent); font-size: 0.85rem; }
+  .rtext { flex: 1; min-width: 0; overflow-wrap: anywhere; font-size: 0.95rem; }
+  .rdel { flex: none; width: 32px; height: 32px; border: 0; border-radius: 8px; background: none; color: var(--dim); font-size: 1.3rem; line-height: 1; cursor: pointer; }
+  .rdel:hover, .close:hover { color: var(--ink); }
+  .rempty, .rwarn { margin: 0; font-size: 0.9rem; color: var(--dim); }
+  .rwarn { color: #f0b429; }
+  .rform { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .rform input[type="text"] { grid-column: 1 / -1; }
+  .rform input { font: inherit; font-size: 16px; color: var(--ink); background: #262628; border: 1px solid #3a3a3c; border-radius: 10px; padding: 10px 12px; min-width: 0; color-scheme: dark; }
+  .save { border: 0; border-radius: 10px; background: var(--accent); color: #fff; font: inherit; font-weight: 600; padding: 10px 18px; cursor: pointer; }
+  .rform input:focus-visible, .save:focus-visible, .close:focus-visible, .rdel:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+</style>
+
+<main id="app" aria-label="Reloj y fechario">
+  <p class="sr" id="sr" aria-live="off"></p>
+  <section class="clock" id="clockBox" role="button" tabindex="0" aria-pressed="false" aria-label="Reloj. Toca para ampliarlo">
+    <div class="dayname" id="dayname">lun</div>
+    <div class="pair">
+      <div class="slot"><div class="card" id="hh"></div></div>
+      <div class="slot">
+        <div class="card" id="mm"></div>
+        <div class="secs"><div class="card mini" id="s1"></div><div class="card mini" id="s2"></div></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="panel" id="panel" aria-label="Calendario">
+    <div class="in">
+      <div class="today-info" role="button" tabindex="0" aria-pressed="false" aria-label="Calendario. Toca para ampliarlo">
+        <div class="big" id="big">21</div>
+        <div class="names"><div class="wd" id="wd">LUNES</div><div class="mo" id="mo">DICIEMBRE</div><div class="rn" id="rn" hidden></div></div>
+      </div>
+      <div class="cal">
+        <div class="nav">
+          <button type="button" class="arrow" id="prev" aria-label="Mes anterior">&#8249;</button>
+          <button type="button" class="view" id="view" title="Volver al mes actual">DICIEMBRE 2026</button>
+          <button type="button" class="arrow" id="next" aria-label="Mes siguiente">&#8250;</button>
+        </div>
+        <div class="grid" id="grid"></div>
+      </div>
+    </div>
+  </section>
+  <p class="status" id="status"></p>
+</main>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="sheet-box" role="dialog" aria-modal="true" aria-labelledby="sheetTitle">
+    <div class="sheet-head">
+      <div class="sheet-date"><span id="sheetTitle">Lunes 21 de diciembre</span><small id="sheetSub">2026</small></div>
+      <button type="button" class="close" id="sheetClose" aria-label="Cerrar">&times;</button>
+    </div>
+    <ul class="rlist" id="rlist"></ul>
+    <p class="rempty" id="rempty">Sin recordatorios para este día.</p>
+    <p class="rwarn" id="rwarn" hidden>Este navegador no permite guardar datos. Los recordatorios se perderán al cerrar la página.</p>
+    <form class="rform" id="rform" autocomplete="off">
+      <input type="text" id="rtext" maxlength="140" placeholder="Escribe un recordatorio" aria-label="Recordatorio">
+      <input type="time" id="rtime" aria-label="Hora (opcional)">
+      <button type="submit" class="save">Guardar</button>
+    </form>
+  </div>
+</div>
+
+<script>
+(function () {
+  var reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  function Flip(el) {
+    el.innerHTML = '<div class="half top"><span class="d"></span></div><div class="half bottom"><span class="d"></span></div><div class="flap top"><span class="d"></span></div><div class="flap bottom"><span class="d"></span></div>';
+    var k = el.children, sT = k[0].firstChild, sB = k[1].firstChild, fT = k[2].firstChild, fB = k[3].firstChild;
+    var cur = null, timer = 0;
+    return {
+      set: function (v) {
+        if (v === cur) return;
+        if (cur === null || reduce) { sT.textContent = sB.textContent = fT.textContent = fB.textContent = v; cur = v; return; }
+        clearTimeout(timer);
+        sT.textContent = v; sB.textContent = cur; fT.textContent = cur; fB.textContent = v;
+        el.classList.remove('flip'); void el.offsetWidth; el.classList.add('flip');
+        cur = v;
+        timer = setTimeout(function () { sB.textContent = v; el.classList.remove('flip'); }, 580);
+      }
+    };
+  }
+
+  var hh = Flip(document.getElementById('hh')), mm = Flip(document.getElementById('mm'));
+  var s1 = Flip(document.getElementById('s1')), s2 = Flip(document.getElementById('s2'));
+
+  var MESES = ['ENERO','FEBRERO','MARZO','ABRIL','MAYO','JUNIO','JULIO','AGOSTO','SEPTIEMBRE','OCTUBRE','NOVIEMBRE','DICIEMBRE'];
+  var DIAS = ['DOMINGO','LUNES','MARTES','MIÉRCOLES','JUEVES','VIERNES','SÁBADO'];
+  var CORTO = ['dom','lun','mar','mié','jue','vie','sáb'];
+  var LETRAS = ['D','L','M','M','J','V','S'];
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+
+  var calKey = '';
+  var view = null;
+  var offset = 0, synced = false;
+
+  var STORE = 'reloj-recordatorios-v1', mem = {}, localOk = true, dbRef = null, dbOk = true, migrated = false, inflight = 0, chain = Promise.resolve();
+  function keyOf(y, m, d) { return y + '-' + pad(m + 1) + '-' + pad(d); }
+  function load() {
+    try {
+      var r = localStorage.getItem(STORE);
+      if (r) { var o = JSON.parse(r); if (o && typeof o === 'object') mem = o; }
+    } catch (e) { localOk = false; }
+  }
+  function saveLocal() {
+    try { localStorage.setItem(STORE, JSON.stringify(mem)); localOk = true; } catch (e) { localOk = false; }
+  }
+  function storageOk() { return localOk || (!!dbRef && dbOk); }
+  function saveDb(key) {
+    if (!dbRef) return;
+    var items = Array.isArray(mem[key]) ? mem[key].slice() : [];
+    inflight++;
+    chain = chain.then(function () {
+      var ref = dbRef.doc(key);
+      return items.length ? ref.set({ items: items }) : ref.delete();
+    }).then(function () { dbOk = true; }, function () { dbOk = false; }).then(function () {
+      inflight--;
+      if (edit) rwarn.hidden = storageOk();
+    });
+  }
+  function persist(key) { saveLocal(); if (key) saveDb(key); }
+  function paintToday(n) {
+    var list = mem[keyOf(n.getFullYear(), n.getMonth(), n.getDate())], c = Array.isArray(list) ? list.length : 0;
+    var el = document.getElementById('rn');
+    el.hidden = !c;
+    el.textContent = c + (c === 1 ? ' recordatorio hoy' : ' recordatorios hoy');
+  }
+  load();
+  function now() { return new Date(Date.now() + offset); }
+  function renderCal(n) {
+    var y = n.getFullYear(), m = n.getMonth(), d = n.getDate();
+    var key = y + '-' + m + '-' + d;
+    if (key === calKey) return;
+    calKey = key;
+    document.getElementById('big').textContent = d;
+    document.getElementById('wd').textContent = DIAS[n.getDay()];
+    document.getElementById('mo').textContent = MESES[m];
+    document.getElementById('dayname').textContent = CORTO[n.getDay()];
+    if (!view || view.follow) view = { y: y, m: m, follow: true };
+    drawGrid(n);
+  }
+
+  function drawGrid(n) {
+    var y = view.y, m = view.m;
+    var isCur = y === n.getFullYear() && m === n.getMonth();
+    var first = new Date(y, m, 1).getDay(), total = new Date(y, m + 1, 0).getDate();
+    var html = '';
+    for (var i = 0; i < 7; i++) html += '<div class="h">' + LETRAS[i] + '</div>';
+    for (var b = 0; b < first; b++) html += '<span class="c"></span>';
+    for (var day = 1; day <= total; day++) {
+      var col = (first + day - 1) % 7;
+      var cls = 'c' + (col === 0 || col === 6 ? ' we' : '') + (isCur && day === n.getDate() ? ' today' : '');
+      var saved = mem[keyOf(y, m, day)], cnt = Array.isArray(saved) ? saved.length : 0;
+      if (cnt) cls += ' has';
+      html += '<button type="button" class="' + cls + '" data-d="' + day + '" aria-label="' + day + ' de ' + MESES[m].toLowerCase() + (cnt ? ', ' + cnt + (cnt === 1 ? ' recordatorio' : ' recordatorios') : '') + '"><b>' + day + '</b></button>';
+    }
+    document.getElementById('grid').innerHTML = html;
+    var v = document.getElementById('view');
+    v.textContent = MESES[m] + ' ' + y;
+    v.classList.toggle('away', !isCur);
+    paintToday(n);
+    document.getElementById('panel').setAttribute('aria-label', 'Calendario de ' + MESES[m].toLowerCase() + ' de ' + y);
+  }
+
+  function go(delta) {
+    var n = now();
+    var t = new Date(view.y, view.m + delta, 1);
+    view = { y: t.getFullYear(), m: t.getMonth() };
+    view.follow = view.y === n.getFullYear() && view.m === n.getMonth();
+    drawGrid(n);
+  }
+
+  function goToday() {
+    var n = now();
+    view = { y: n.getFullYear(), m: n.getMonth(), follow: true };
+    drawGrid(n);
+  }
+
+  var lastMin = -1;
+  function tick() {
+    var n = now();
+    var h = pad(n.getHours()), mi = pad(n.getMinutes()), s = pad(n.getSeconds());
+    hh.set(h); mm.set(mi); s1.set(s.charAt(0)); s2.set(s.charAt(1));
+    renderCal(n);
+    if (n.getMinutes() !== lastMin) {
+      lastMin = n.getMinutes();
+      paintStatus();
+      document.getElementById('sr').textContent = DIAS[n.getDay()].toLowerCase() + ' ' + n.getDate() + ' de ' + MESES[n.getMonth()].toLowerCase() + ', ' + h + ':' + mi;
+    }
+  }
+  document.getElementById('prev').addEventListener('click', function () { go(-1); });
+  document.getElementById('next').addEventListener('click', function () { go(1); });
+  document.getElementById('view').addEventListener('click', goToday);
+  document.addEventListener('keydown', function (e) {
+    if (sheet && !sheet.hidden) { if (e.key === 'Escape') closeEditor(); return; }
+    if (/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return;
+    if (e.key === 'ArrowLeft') go(-1);
+    else if (e.key === 'ArrowRight') go(1);
+    else if (e.key === 'Home') goToday();
+  });
+  function tzLabel() {
+    var tz = '';
+    try { tz = Intl.DateTimeFormat().resolvedOptions().timeZone || ''; } catch (e) {}
+    var off = -new Date().getTimezoneOffset(), a = Math.abs(off);
+    var u = 'UTC' + (off < 0 ? '\u2212' : '+') + Math.floor(a / 60) + (a % 60 ? ':' + pad(a % 60) : '');
+    return (tz ? tz.replace(/_/g, ' ') + ' \u00b7 ' : '') + u;
+  }
+  function paintStatus() {
+    var el = document.getElementById('status');
+    el.className = 'status' + (synced ? ' ok' : '');
+    el.textContent = (synced ? 'Hora sincronizada con internet' : 'Hora del dispositivo') + ' \u00b7 ' + tzLabel();
+  }
+  function sync() {
+    var t0 = Date.now();
+    fetch('sync.txt', { cache: 'no-store' }).then(function (r) {
+      var t1 = Date.now(), d = r.headers.get('Date'), server = d ? new Date(d).getTime() : NaN;
+      if (isNaN(server)) throw new Error('sin fecha');
+      offset = server + 500 - (t0 + t1) / 2;
+      synced = true;
+      paintStatus();
+      tick();
+    }).catch(function () { paintStatus(); });
+  }
+  window.addEventListener('online', sync);
+  document.addEventListener('visibilitychange', function () { if (!document.hidden) sync(); });
+  setInterval(sync, 10 * 60 * 1000);
+
+  var app = document.getElementById('app'), clockBox = document.getElementById('clockBox');
+  var panel = document.getElementById('panel'), info = panel.querySelector('.today-info');
+  function setFocus(which) {
+    var next = app.dataset.focus === which ? '' : which;
+    app.dataset.focus = next;
+    clockBox.setAttribute('aria-pressed', String(next === 'clock'));
+    info.setAttribute('aria-pressed', String(next === 'cal'));
+    clockBox.setAttribute('aria-label', next === 'clock' ? 'Reloj ampliado. Toca para volver' : 'Reloj. Toca para ampliarlo');
+    info.setAttribute('aria-label', next === 'cal' ? 'Calendario ampliado. Toca para volver' : 'Calendario. Toca para ampliarlo');
+  }
+  clockBox.addEventListener('click', function () { setFocus('clock'); });
+  panel.addEventListener('click', function (e) { if (e.target.closest('.nav, button.c')) return; setFocus('cal'); });
+
+  var sheet = document.getElementById('sheet'), rlist = document.getElementById('rlist');
+  var rempty = document.getElementById('rempty'), rwarn = document.getElementById('rwarn');
+  var rform = document.getElementById('rform'), rtext = document.getElementById('rtext'), rtime = document.getElementById('rtime');
+  var edit = null;
+  function cap(s) { return s.charAt(0) + s.slice(1).toLowerCase(); }
+  function renderEditor() {
+    var d = new Date(edit.y, edit.m, edit.d);
+    var items = (Array.isArray(mem[edit.key]) ? mem[edit.key] : []).slice().sort(function (a, b) {
+      var ta = a.t || '99:99', tb = b.t || '99:99';
+      return ta < tb ? -1 : ta > tb ? 1 : 0;
+    });
+    document.getElementById('sheetTitle').textContent = cap(DIAS[d.getDay()]) + ' ' + edit.d + ' de ' + MESES[edit.m].toLowerCase();
+    document.getElementById('sheetSub').textContent = edit.y + ' \u00b7 ' + (items.length ? items.length + (items.length === 1 ? ' recordatorio' : ' recordatorios') : 'Sin recordatorios');
+    rlist.textContent = '';
+    items.forEach(function (it) {
+      var li = document.createElement('li'); li.className = 'ritem';
+      var t = document.createElement('span'); t.className = 'rtime'; t.textContent = it.t || 'Todo el d\u00eda';
+      var x = document.createElement('span'); x.className = 'rtext'; x.textContent = it.x;
+      var b = document.createElement('button'); b.type = 'button'; b.className = 'rdel'; b.setAttribute('aria-label', 'Borrar recordatorio'); b.textContent = '\u00d7';
+      b.addEventListener('click', function () { removeItem(it.id); });
+      li.appendChild(t); li.appendChild(x); li.appendChild(b);
+      rlist.appendChild(li);
+    });
+    rempty.hidden = items.length > 0;
+    rwarn.hidden = storageOk();
+  }
+  function removeItem(id) {
+    mem[edit.key] = (mem[edit.key] || []).filter(function (it) { return it.id !== id; });
+    if (!mem[edit.key].length) delete mem[edit.key];
+    persist(edit.key); renderEditor(); drawGrid(now());
+  }
+  function openEditor(y, m, d) {
+    edit = { y: y, m: m, d: d, key: keyOf(y, m, d) };
+    rtext.value = ''; rtime.value = '';
+    renderEditor();
+    sheet.hidden = false;
+    rtext.focus();
+  }
+  function closeEditor() { sheet.hidden = true; edit = null; }
+  rform.addEventListener('submit', function (e) {
+    e.preventDefault();
+    var x = rtext.value.trim();
+    if (!x) { rtext.focus(); return; }
+    if (!Array.isArray(mem[edit.key])) mem[edit.key] = [];
+    mem[edit.key].push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6), t: rtime.value, x: x.slice(0, 140) });
+    persist(edit.key); rtext.value = ''; rtime.value = '';
+    renderEditor(); drawGrid(now()); rtext.focus();
+  });
+  document.getElementById('grid').addEventListener('click', function (e) {
+    var c = e.target.closest('button.c');
+    if (c) openEditor(view.y, view.m, +c.dataset.d);
+  });
+  document.getElementById('sheetClose').addEventListener('click', closeEditor);
+  sheet.addEventListener('click', function (e) { if (e.target === sheet) closeEditor(); });
+  [[clockBox, 'clock'], [info, 'cal']].forEach(function (p) {
+    p[0].addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setFocus(p[1]); }
+    });
+  });
+  // Respaldo en la app: dentro de Claude los recordatorios también se guardan en un almacén privado de cada persona.
+  function applyDb(snap) {
+    if (inflight > 0) return;
+    var fromCache = snap.metadata.fromCache;
+    if (fromCache && snap.empty) return;
+    var remote = {}, toPush = [];
+    snap.docs.forEach(function (d) {
+      var data = d.data(), items = data && data.items;
+      if (Array.isArray(items) && items.length) remote[d.id] = items.slice();
+    });
+    if (!fromCache && !migrated) {
+      migrated = true;
+      Object.keys(mem).forEach(function (k) {
+        if (!remote[k] && Array.isArray(mem[k]) && mem[k].length) { remote[k] = mem[k]; toPush.push(k); }
+      });
+    }
+    mem = remote;
+    saveLocal();
+    toPush.forEach(saveDb);
+    if (view) drawGrid(now());
+    if (edit) renderEditor();
+  }
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  if (window.claude && window.claude.use) {
+    Promise.all([window.claude.use('db'), window.claude.use('user')]).then(function (r) {
+      if (!r[0] || !r[1]) return null;
+      return r[1].id().then(function (uid) {
+        if (!uid) return null;
+        dbRef = r[0].collection('data/users/' + uid);
+        dbRef.onSnapshot(applyDb, function () { dbOk = false; });
+      });
+    }).catch(function () {});
+  }
+
+  tick();
+  sync();
+  setInterval(tick, 250);
+  document.addEventListener('visibilitychange', tick);
+})();
+</script>
+
+</body></html>
